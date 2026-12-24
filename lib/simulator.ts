@@ -44,14 +44,17 @@ export async function generateBall(matchId = "demo") {
     .prepare("SELECT * FROM matches WHERE id = ?")
     .get(matchId) as any;
 
-  if (!match) return null;
+  if (!match) {
+    console.error("Match not found:", matchId);
+    return null;
+  }
 
   const outcome = pickOutcome();
   const wicket = !!outcome.wicket;
 
-  // Advance ball counter
-  let balls = match.balls + 1;
-  let overs = match.overs;
+  // Calculate next ball
+  let balls = Number(match.balls) + 1;
+  let overs = Number(match.overs);
 
   if (balls >= 6) {
     balls = 0;
@@ -59,8 +62,9 @@ export async function generateBall(matchId = "demo") {
   }
 
   const overNumber = overs + 1;
-  const ballNumber = balls;
+  const ballNumber = balls === 0 ? 6 : balls;
 
+  // Generate fallback commentary
   const fallback = templateCommentary(
     outcome.runs,
     wicket,
@@ -69,44 +73,56 @@ export async function generateBall(matchId = "demo") {
   );
 
   // Generate AI commentary
-  const aiText = await callLLM(
-    "You are a live cricket commentator. Reply with ONE short line (max 20 words). No quotes, no extra text.",
-    `Score: ${match.score}/${match.wickets}, ball ${overNumber}.${ballNumber}, outcome: ${
-      wicket ? "WICKET" : outcome.runs + " run(s)"
-    }.`
-  );
+  let aiText: string | null = null;
 
-  // Use template if AI fails
+  try {
+    aiText = await callLLM(
+      "You are a live cricket commentator. Reply with ONE short line (max 20 words). No quotes, no extra text.",
+      `Score: ${match.score}/${match.wickets}, ball ${overNumber}.${ballNumber}, outcome: ${
+        wicket ? "WICKET" : outcome.runs + " run(s)"
+      }.`
+    );
+  } catch (error) {
+    console.error("AI commentary failed:", error);
+  }
+
   const commentary = aiText?.trim() || fallback;
 
-  // Save ball details
-  db.prepare(
-    `INSERT INTO balls
-     (match_id, over_number, ball_number, runs, is_wicket, commentary, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    matchId,
-    overNumber,
-    ballNumber,
-    outcome.runs,
-    wicket ? 1 : 0,
-    commentary,
-    Date.now()
-  );
+  // Calculate updated match score
+  const score = Number(match.score) + outcome.runs;
+  const wickets = Number(match.wickets) + (wicket ? 1 : 0);
 
-  // Update match score
-  db.prepare(
-    `UPDATE matches
-     SET score = ?, wickets = ?, overs = ?, balls = ?, updated_at = ?
-     WHERE id = ?`
-  ).run(
-    match.score + outcome.runs,
-    match.wickets + (wicket ? 1 : 0),
-    overs,
-    balls,
-    Date.now(),
-    matchId
-  );
+  // Save ball and update score together
+  const saveBall = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO balls
+       (match_id, over_number, ball_number, runs, is_wicket, commentary, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      matchId,
+      overNumber,
+      ballNumber,
+      outcome.runs,
+      wicket ? 1 : 0,
+      commentary,
+      Date.now()
+    );
+
+    db.prepare(
+      `UPDATE matches
+       SET score = ?, wickets = ?, overs = ?, balls = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(
+      score,
+      wickets,
+      overs,
+      balls,
+      Date.now(),
+      matchId
+    );
+  });
+
+  saveBall();
 
   return {
     runs: outcome.runs,
@@ -115,5 +131,9 @@ export async function generateBall(matchId = "demo") {
     overNumber,
     ballNumber,
     source: aiText?.trim() ? "ai" : "template",
+    overs,
+    balls,
+    score,
+    wickets,
   };
 }

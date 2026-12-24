@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +10,10 @@ type Ball = {
   overNumber: number;
   ballNumber: number;
   source?: "ai" | "template";
+  score: number;
+  wickets: number;
+  overs: number;
+  balls: number;
 };
 
 type MatchState = {
@@ -42,35 +47,34 @@ export default function Home() {
 
     const tick = async () => {
       if (busy || !active) return;
+
       busy = true;
 
       try {
-        const res = await fetch("/api/tick", { method: "POST" });
-        if (!res.ok) throw new Error("Failed to fetch next ball");
+        const res = await fetch("/api/tick", {
+          method: "POST",
+        });
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch next ball");
+        }
 
         const data = await res.json();
         const ball: Ball | null = data.ball;
+
         if (!active || !ball) return;
 
         setConnected(true);
 
-        setMatch((prev) => {
-          let balls = prev.balls + 1;
-          let overs = prev.overs;
-
-          if (balls >= 6) {
-            balls = 0;
-            overs += 1;
-          }
-
-          return {
-            score: prev.score + ball.runs,
-            wickets: prev.wickets + (ball.wicket ? 1 : 0),
-            overs,
-            balls,
-          };
+        // Use backend match values
+        setMatch({
+          score: ball.score,
+          wickets: ball.wickets,
+          overs: ball.overs,
+          balls: ball.balls,
         });
 
+        // Update commentary
         setCommentary((prev) => [
           `${ball.overNumber}.${ball.ballNumber} — ${ball.commentary}`,
           ...prev.slice(0, 19),
@@ -89,7 +93,10 @@ export default function Home() {
 
     return () => {
       active = false;
-      if (tickRef.current) clearInterval(tickRef.current);
+
+      if (tickRef.current) {
+        clearInterval(tickRef.current);
+      }
     };
   }, []);
 
@@ -103,17 +110,25 @@ export default function Home() {
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ question }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Request failed");
+
+      if (!res.ok) {
+        throw new Error(data.error || "Request failed");
+      }
 
       setAnswer(data.answer || "No answer received.");
     } catch (error) {
       console.error("AI assistant error:", error);
-      setAnswer("Unable to get an AI response. Please try again.");
+
+      setAnswer(
+        "Unable to get an AI response. Please try again."
+      );
     } finally {
       setAsking(false);
     }
@@ -129,13 +144,23 @@ export default function Home() {
             Krik<span className="text-emerald-400">buzz</span> Live
           </h1>
 
-          <span className="text-xs px-2 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-            DEMO DATA
-          </span>
+          <div className="flex items-center gap-2">
+            <a
+              href="/auth"
+              className="text-xs px-2 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700 hover:border-emerald-500"
+            >
+              Login / Signup
+            </a>
+
+            <span className="text-xs px-2 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              DEMO DATA
+            </span>
+          </div>
         </header>
 
         {/* Scoreboard */}
         <section className="rounded-xl bg-zinc-900 border border-zinc-800 p-5 mb-4">
+
           <div className="flex items-center justify-between mb-1">
             <p className="text-sm text-zinc-400">
               India vs Australia (Demo)
@@ -143,7 +168,9 @@ export default function Home() {
 
             <span
               className={`text-xs ${
-                connected ? "text-emerald-400" : "text-red-400"
+                connected
+                  ? "text-emerald-400"
+                  : "text-red-400"
               }`}
             >
               ● {connected ? "Live" : "Reconnecting…"}
@@ -167,6 +194,7 @@ export default function Home() {
 
         {/* Ball Commentary */}
         <section className="rounded-xl bg-zinc-900 border border-zinc-800 p-4">
+
           <h2 className="text-sm font-semibold text-zinc-300 mb-3">
             Ball-by-ball commentary
           </h2>
@@ -190,6 +218,7 @@ export default function Home() {
 
           {/* AI Match Assistant */}
           <div className="mt-4 pt-4 border-t border-zinc-800">
+
             <h3 className="text-sm font-semibold text-emerald-400 mb-3">
               AI Match Assistant
             </h3>

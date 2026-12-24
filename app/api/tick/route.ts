@@ -5,9 +5,10 @@ import { seedMatch } from "@/lib/seed";
 
 export async function POST() {
   try {
+    // Initialize demo match
     seedMatch();
 
-    // Wait for the ball generation to finish
+    // Generate next ball
     const result = await generateBall("demo");
 
     if (!result) {
@@ -17,6 +18,7 @@ export async function POST() {
       );
     }
 
+    // Return complete ball and match information
     return NextResponse.json({
       ok: true,
       ball: {
@@ -26,8 +28,15 @@ export async function POST() {
         overNumber: Number(result.overNumber ?? 0),
         ballNumber: Number(result.ballNumber ?? 0),
         source: result.source ?? "template",
+
+        // Updated scoreboard fields
+        score: Number(result.score ?? 0),
+        wickets: Number(result.wickets ?? 0),
+        overs: Number(result.overs ?? 0),
+        balls: Number(result.balls ?? 0),
       },
     });
+
   } catch (error) {
     console.error("Tick API error:", error);
 
