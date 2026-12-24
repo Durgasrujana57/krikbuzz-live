@@ -4,14 +4,17 @@
 
 const AI_API_KEY = process.env.AI_API_KEY ?? "";
 const AI_BASE_URL = process.env.AI_BASE_URL ?? "https://api.groq.com/openai/v1";
-const AI_MODEL = process.env.AI_MODEL ?? "llama-3.1-8b-instant";
+const AI_MODEL = process.env.AI_MODEL ?? "openai/gpt-oss-120b";
 
 export async function callLLM(
   system: string,
   user: string,
-  timeoutMs = 4000
+  timeoutMs = 12000
 ): Promise<string | null> {
-  if (!AI_API_KEY) return null; // no key configured → caller uses fallback
+  if (!AI_API_KEY) {
+    console.error("callLLM: AI_API_KEY missing");
+    return null;
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -29,18 +32,24 @@ export async function callLLM(
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        max_tokens: 60,
+        max_tokens: 80,
         temperature: 0.7,
       }),
       signal: controller.signal,
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error("callLLM HTTP error:", res.status, text.slice(0, 200));
+      return null;
+    }
+
     const data = await res.json();
     const text = data?.choices?.[0]?.message?.content;
     return typeof text === "string" && text.trim() ? text.trim() : null;
-  } catch {
-    return null; // timeout, network error, bad JSON → caller uses fallback
+  } catch (e: any) {
+    console.error("callLLM failed:", e?.name, e?.message);
+    return null;
   } finally {
     clearTimeout(timer);
   }
