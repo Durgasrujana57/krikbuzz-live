@@ -3,38 +3,105 @@
 
 ### Every ball. Every moment. Powered by AI.
 
-Krikbuzz Live is an interactive cricket score simulation and AI-powered commentary platform built with Next.js. Track every delivery, follow match updates, explore cricket insights, and interact with an AI Match Assistant — all through one modern dashboard.
+Krikbuzz Live is an AI-powered cricket match simulation platform that brings the excitement of live cricket into an interactive dashboard. It combines automatic score updates, ball-by-ball commentary, AI-generated insights and secure user authentication in one full-stack application.
 
 🌐 **Live Demo:** https://krikbuzz-live-lilac.vercel.app/
 
 ---
 
-## ✨ Features
+## ✨ Key Features
 
-- 🏏 **Live Scoreboard** – Track runs, wickets, overs and run rate.
-- 🎯 **Ball-by-Ball Updates** – Automatic cricket delivery simulation.
-- 🎙️ **AI Commentary** – Dynamic cricket commentary powered by Groq.
-- 💬 **AI Match Assistant** – Ask questions about match statistics.
-- 📊 **Recent Ball History** – View the latest six deliveries.
-- 🔐 **Authentication** – User registration, login and JWT-based authentication.
-- 👥 **Role Management** – Fan and admin roles.
-- ⚡ **Automatic Updates** – Match updates at regular intervals.
-- 🛡️ **Fallback Commentary** – Template commentary when AI is unavailable.
+### 1. 🏏 Live Cricket Match Centre
+
+- Live scoreboard displaying runs, wickets and overs.
+- Dynamically calculated run rate.
+- Live connection indicator with LIVE and RECONNECTING states.
+- Automatic match simulation every 4 seconds.
+- Server-authoritative match state to keep the frontend synchronized.
+- Clearly labeled India vs Australia demo match.
+
+### 2. 🎯 Ball-by-Ball Commentary
+
+- Displays the latest 20 deliveries.
+- Reverse chronological commentary timeline.
+- Correct cricket ball numbering (1.1–1.6, 2.1–2.6).
+- Last six balls displayed using color-coded chips.
+- Special visual indicators for wickets, fours and sixes.
+- Distinct timeline styling for different ball outcomes.
+
+### 3. 🤖 AI-Powered Cricket Experience
+
+**AI Commentary**
+- Groq API integration through an OpenAI-compatible provider adapter.
+- AI-generated commentary for selected deliveries.
+- Template-based commentary fallback.
+- Request timeout and error handling.
+- AI/template source tagging.
+
+**AI Match Assistant**
+- Ask questions about the current match.
+- Uses current match statistics and recent delivery history.
+- Context-grounded responses.
+- Quick-ask suggestions for score, run rate and last wicket.
+- Honest fallback when AI is unavailable.
+
+### 4. 🔐 User Authentication
+
+- User registration and login.
+- Password hashing with bcrypt.
+- JWT-based authentication.
+- Seven-day token expiration.
+- Fan and admin roles.
+- Duplicate account validation.
+- Login and registration interface.
+- Logout functionality.
+- Admin account initialization using environment variables.
+
+### 5. ⚡ Architecture and Reliability
+
+- Full-stack Next.js application.
+- Client-driven simulation loop for serverless compatibility.
+- SQLite database using better-sqlite3.
+- Server-side match state management.
+- Cold-start initialization for demo data.
+- Graceful AI failure handling.
+- Runtime error logging.
+- Configurable AI provider settings.
+- Native SQLite dependency configuration for deployment.
 
 ---
 
-## 🛠️ Tech Stack
+## 🎲 Match Simulation Logic
 
-| Technology | Purpose |
+The simulator generates delivery outcomes using weighted probabilities.
+
+| Outcome | Probability |
+|---|---:|
+| Dot ball | 35% |
+| 1 run | 30% |
+| 2 runs | 12% |
+| 4 runs | 12% |
+| 6 runs | 6% |
+| Wicket | 5% |
+
+The backend calculates the match state and returns the updated score, wickets, overs and ball count.
+
+---
+
+## 🛠️ Technology Stack
+
+| Technology | Usage |
 |---|---|
-| Next.js | Full-stack framework |
-| React | User interface |
-| TypeScript | Application logic |
-| Tailwind CSS | Styling |
-| SQLite | Database |
+| Next.js 16 | Full-stack framework |
+| React | Interactive frontend |
+| TypeScript | Type-safe application logic |
+| Tailwind CSS | Responsive UI |
+| SQLite | Match and user storage |
+| better-sqlite3 | Database operations |
 | Groq API | AI commentary and assistant |
+| bcryptjs | Password hashing |
 | JWT | Authentication |
-| Vercel | Deployment |
+| Vercel | Cloud deployment |
 
 ---
 
@@ -42,30 +109,45 @@ Krikbuzz Live is an interactive cricket score simulation and AI-powered commenta
 
 ```text
 krikbuzz-live/
+│
 ├── app/
 │   ├── page.tsx
 │   ├── auth/
 │   └── api/
 │       ├── tick/
+│       │   └── route.ts
 │       ├── ask/
+│       │   └── route.ts
 │       └── auth/
 │           ├── login/
+│           │   └── route.ts
 │           └── register/
+│               └── route.ts
+│
 ├── lib/
 │   ├── ai.ts
 │   ├── auth.ts
 │   ├── db.ts
 │   ├── seed.ts
 │   └── simulator.ts
+│
 ├── public/
-├── .env.local
+├── next.config.ts
 ├── package.json
+├── tsconfig.json
+├── .env.local
 └── README.md
 ```
 
 ---
 
 ## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js
+- npm
+- Groq API key
 
 ### 1. Clone the repository
 
@@ -87,25 +169,28 @@ npm install
 
 ### 4. Configure environment variables
 
-Create a `.env.local` file in the root directory:
+Create a `.env.local` file in the root directory.
 
 ```env
 AI_API_KEY=your_groq_api_key
 AI_BASE_URL=https://api.groq.com/openai/v1
 AI_MODEL=openai/gpt-oss-20b
+
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=your_secure_password
 ```
 
 Get your API key from [Groq Console](https://console.groq.com/keys).
 
-**Important:** Never upload your API key or `.env.local` file to GitHub.
+**Security:** Never commit `.env.local` or expose API credentials in public repositories.
 
-### 5. Run the development server
+### 5. Start the development server
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000 in your browser.
+Open http://localhost:3000.
 
 ---
 
@@ -113,45 +198,53 @@ Open http://localhost:3000 in your browser.
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/api/tick` | POST | Generate the next simulated ball |
-| `/api/ask` | POST | Ask questions about the match |
-| `/api/auth/register` | POST | Register a new user |
-| `/api/auth/login` | POST | Log in a user |
+| `/api/tick` | POST | Generates the next simulated delivery |
+| `/api/ask` | POST | Answers cricket-related questions |
+| `/api/auth/register` | POST | Creates a new user account |
+| `/api/auth/login` | POST | Authenticates an existing user |
 
 ---
 
-## 🧠 How It Works
+## 🧠 Engineering Decisions
 
-1. The simulator generates a cricket delivery.
-2. The match score and statistics are updated.
-3. Groq AI generates commentary when available.
-4. Template commentary provides a fallback.
-5. The dashboard displays the latest match information.
-6. The AI Match Assistant uses match context to answer questions.
+### Client-Driven Simulation
+
+The frontend requests a new delivery every four seconds. This avoids relying on background timers that may not persist between serverless function invocations.
+
+### Hybrid AI Architecture
+
+AI commentary is combined with deterministic templates. If the AI provider is unavailable, the match simulation and commentary can continue using fallback responses.
+
+### Server-Authoritative Match State
+
+The backend calculates and returns the updated match statistics, reducing inconsistencies between frontend and backend state.
+
+### Demo-Scoped Database
+
+The application uses in-memory SQLite for its demonstration environment. Data may reset when a new serverless instance starts. A persistent database is recommended for production-scale usage.
 
 ---
 
-## ☁️ Deployment
+## ⚖️ Current Scope and Limitations
 
-The application is deployed on [Vercel](https://vercel.com/).
-
-To deploy your own version:
-
-1. Push your code to GitHub.
-2. Import the repository into Vercel.
-3. Add the required environment variables.
-4. Deploy your application.
+- Team-level match simulation rather than individual player scorecards.
+- Public match dashboard for easy reviewer access.
+- JWT authentication with fan and admin roles.
+- In-memory SQLite intended for demonstration purposes.
+- Client-driven polling instead of WebSocket or SSE updates.
+- Simulated match data rather than an external live cricket data feed.
 
 ---
 
 ## 🔮 Future Enhancements
 
 - Real-time cricket data integration.
-- Multiple live matches.
-- Player statistics and scorecards.
-- Match history and analytics.
-- Live match notifications.
-- Advanced AI cricket insights.
+- Individual batsman and bowler scorecards.
+- Multiple simultaneous matches.
+- Persistent cloud database integration.
+- WebSocket-based live updates.
+- Player performance analytics.
+- Advanced AI match insights and predictions.
 
 ---
 
@@ -162,12 +255,12 @@ To deploy your own version:
 B.Tech – Computer Science and Engineering
 
 - GitHub: [Durgasrujana57](https://github.com/Durgasrujana57)
-- Live Project: [Krikbuzz Live](https://krikbuzz-live-lilac.vercel.app/)
+- Live Application: [Krikbuzz Live](https://krikbuzz-live-lilac.vercel.app/)
 
 ---
 
 <p align="center">
   🏏 <b>Krikbuzz Live</b>
-  <br />
-  Cricket meets AI. Every delivery tells a story.
+  <br/>
+  <i>Cricket meets AI. Every delivery tells a story.</i>
 </p>
