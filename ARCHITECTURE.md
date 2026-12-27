@@ -1,410 +1,220 @@
 
+# Krikbuzz Live – Architecture
 
-\# Krikbuzz Live – Architecture
+## 1. System Architecture
 
+Krikbuzz Live is a Next.js application that simulates a live cricket match. The frontend communicates with API routes that handle match simulation, authentication, and AI-powered features.
 
-
-\## 1. System Architecture
-
-
-
-Krikbuzz Live is a Next.js application that simulates a live cricket match. The frontend communicates with API routes, which handle match simulation, authentication, and AI-powered features.
-
-
-
-\### Architecture Diagram
-
-
+### Architecture Diagram
 
 ```mermaid
-
 flowchart TD
+    A["User / Browser"] --> B["Next.js Frontend"]
+    B --> C["Next.js API Routes"]
 
-&#x20;   A\["User / Browser"] --> B\["Next.js Frontend"]
+    C --> D["Match Tick API"]
+    C --> E["Authentication API"]
+    C --> F["AI Assistant API"]
 
-&#x20;   B --> C\["API Routes"]
+    D --> G["Match Simulator"]
+    G --> H[("SQLite Database")]
 
+    F --> I["AI Service Adapter"]
+    I --> J["Groq API"]
+    I --> H
 
+    E --> K["bcrypt Password Hashing"]
+    E --> L["JWT Authentication"]
 
-&#x20;   C --> D\["Match API / Tick API"]
-
-&#x20;   C --> E\["Authentication API"]
-
-&#x20;   C --> F\["AI Assistant API"]
-
-
-
-&#x20;   D --> G\["Match Simulator"]
-
-&#x20;   G --> H\[("SQLite Database")]
-
-
-
-&#x20;   F --> I\["AI Service Adapter"]
-
-&#x20;   I --> J\["Groq API"]
-
-&#x20;   I --> H
-
-
-
-&#x20;   E --> K\["bcrypt Password Hashing"]
-
-&#x20;   E --> L\["JWT Authentication"]
-
-
-
-&#x20;   H --> M\["Match and Ball Data"]
-
-&#x20;   H --> N\["User Data"]
-
+    H --> M["Match and Ball Data"]
+    H --> N["User Data"]
 ```
 
-
-
-\### Main Components
-
-
+### Main Components
 
 | Component | Responsibility |
-
 |---|---|
-
-| Next.js Frontend | Displays the scoreboard, commentary, login, and AI assistant. |
-
-| API Routes | Handles frontend requests and server-side operations. |
-
-| Match Simulator | Generates runs, wickets, overs, and commentary. |
-
-| SQLite | Stores match state, ball history, and user records. |
-
-| AI Service Adapter | Sends prompts to the Groq API and handles failures. |
-
+| Next.js Frontend | Displays the scoreboard, commentary, login, registration, and AI assistant. |
+| API Routes | Handle frontend requests and server-side operations. |
+| Match Simulator | Generates runs, wickets, overs, and ball commentary. |
+| SQLite Database | Stores match state, ball history, and user records. |
+| AI Service Adapter | Sends prompts to the Groq API and handles AI failures. |
 | Authentication | Uses bcrypt for password hashing and JWT for authentication. |
 
+### Match Update Flow
 
+1. The browser requests match updates from `/api/tick`.
+2. The API calls the match simulator.
+3. The simulator generates the next ball outcome.
+4. Commentary is generated using AI when available, with template commentary as a fallback.
+5. The ball record and updated match score are saved in the database.
+6. The API returns the latest match information.
+7. The frontend refreshes the scoreboard and commentary.
 
-\### Match Update Flow
+### AI Assistant Flow
 
+1. The user submits a cricket-related question.
+2. The frontend sends the question to `/api/ask`.
+3. The API retrieves the current match and recent ball history.
+4. The AI service sends the question and match context to Groq.
+5. The AI response is returned to the frontend.
+6. If AI is unavailable, the application displays a fallback response.
 
+---
 
-1\. The browser requests match updates from `/api/tick`.
-
-2\. The API calls the match simulator.
-
-3\. The simulator generates the next ball outcome.
-
-4\. Commentary is generated using AI when available, with template fallback.
-
-5\. The ball record and updated match score are saved.
-
-6\. The API returns the latest match state.
-
-7\. The frontend refreshes the scoreboard and commentary.
-
-
-
-\### AI Assistant Flow
-
-
-
-1\. The user submits a cricket-related question.
-
-2\. The frontend sends it to `/api/ask`.
-
-3\. The API retrieves the current match and recent ball history.
-
-4\. The AI service sends the question and match context to Groq.
-
-5\. The response is returned to the frontend.
-
-6\. If AI is unavailable, the application displays a fallback response.
-
-
-
-\---
-
-
-
-\## 2. Data Model
-
-
+## 2. Data Model
 
 The application uses SQLite through `better-sqlite3`.
 
+### Database Tables
 
-
-\### Database Tables
-
-
-
-\#### `matches`
-
-
+#### 2.1 matches
 
 Stores the current match state.
 
-
-
 | Column | Description |
-
 |---|---|
-
 | id | Unique match identifier |
-
-| team\_a | First team name |
-
-| team\_b | Second team name |
-
+| team_a | First team name |
+| team_b | Second team name |
 | score | Current total runs |
-
-| wickets | Wickets lost |
-
-| overs | Completed overs |
-
+| wickets | Number of wickets lost |
+| overs | Number of completed overs |
 | balls | Balls bowled in the current over |
+| updated_at | Last update timestamp |
 
-| updated\_at | Last update timestamp |
-
-
-
-\#### `balls`
-
-
+#### 2.2 balls
 
 Stores individual ball-by-ball records.
 
-
-
 | Column | Description |
-
 |---|---|
-
 | id | Unique ball record ID |
+| match_id | Related match identifier |
+| over_number | Over number |
+| ball_number | Ball number within the over |
+| runs | Runs scored on the delivery |
+| is_wicket | Indicates whether a wicket occurred |
+| commentary | Commentary for the delivery |
+| created_at | Record creation timestamp |
 
-| match\_id | Related match identifier |
-
-| over\_number | Over number |
-
-| ball\_number | Ball number within the over |
-
-| runs | Runs scored |
-
-| is\_wicket | Whether a wicket occurred |
-
-| commentary | Ball commentary |
-
-| created\_at | Record creation timestamp |
-
-
-
-\#### `users`
-
-
+#### 2.3 users
 
 Stores registered user information.
 
-
-
 | Column | Description |
-
 |---|---|
-
 | id | Unique user identifier |
-
 | email | User email address |
-
-| password\_hash | Hashed password |
-
+| password_hash | Hashed user password |
 | role | User role, such as fan or admin |
+| created_at | Account creation timestamp |
 
-| created\_at | Account creation timestamp |
+*Note: Verify all table and column names against the actual database schema before submission.*
 
-
-
-\*Confirm the exact column names against your database schema before submission.\*
-
-
-
-\### Entity Relationship Diagram
-
-
+### Entity Relationship Diagram
 
 ```mermaid
-
 erDiagram
+    MATCHES ||--o{ BALLS : contains
 
-&#x20;   MATCHES ||--o{ BALLS : contains
+    MATCHES {
+        string id PK
+        string team_a
+        string team_b
+        int score
+        int wickets
+        int overs
+        int balls
+        int updated_at
+    }
 
+    BALLS {
+        int id PK
+        string match_id FK
+        int over_number
+        int ball_number
+        int runs
+        boolean is_wicket
+        string commentary
+        int created_at
+    }
 
-
-&#x20;   MATCHES {
-
-&#x20;       string id PK
-
-&#x20;       string team\_a
-
-&#x20;       string team\_b
-
-&#x20;       integer score
-
-&#x20;       integer wickets
-
-&#x20;       integer overs
-
-&#x20;       integer balls
-
-&#x20;       integer updated\_at
-
-&#x20;   }
-
-
-
-&#x20;   BALLS {
-
-&#x20;       integer id PK
-
-&#x20;       string match\_id FK
-
-&#x20;       integer over\_number
-
-&#x20;       integer ball\_number
-
-&#x20;       integer runs
-
-&#x20;       boolean is\_wicket
-
-&#x20;       string commentary
-
-&#x20;       integer created\_at
-
-&#x20;   }
-
-
-
-&#x20;   USERS {
-
-&#x20;       string id PK
-
-&#x20;       string email
-
-&#x20;       string password\_hash
-
-&#x20;       string role
-
-&#x20;       integer created\_at
-
-&#x20;   }
-
+    USERS {
+        string id PK
+        string email
+        string password_hash
+        string role
+        int created_at
+    }
 ```
 
+### Database Relationships
 
+- One match can contain multiple ball records.
+- Each ball record belongs to one match through `match_id`.
+- The `match_id` field connects the `balls` table to the `matches` table.
+- User records are stored separately for authentication.
+- The current demo match uses the identifier `demo`.
 
-\### Relationships
+---
 
+## 3. Architecture Trade-offs
 
+The application uses a simple architecture suitable for a lightweight cricket simulation project.
 
-\- One match can contain multiple ball records.
-
-\- Each ball record belongs to one match through `match\_id`.
-
-\- Users are stored separately for authentication.
-
-\- The current demo match uses the identifier `demo`.
-
-
-
-\---
-
-
-
-\## 3. Architecture Trade-offs
-
-
-
-| Decision | Benefit | Trade-off |
-
+| Technology / Decision | Benefit | Trade-off |
 |---|---|---|
+| Next.js | Combines frontend and backend API routes in one project. | Frontend and backend concerns share one codebase. |
+| SQLite | Lightweight database with simple setup and queries. | Limited suitability for highly concurrent production workloads. |
+| better-sqlite3 | Provides straightforward synchronous database operations. | Synchronous queries can block the Node.js event loop. |
+| Polling every 4 seconds | Simple way to refresh live match information. | Generates repeated requests compared with WebSockets. |
+| Groq API | Provides AI-generated cricket commentary and answers. | Depends on network availability, API limits, and model availability. |
+| Template fallback | Allows commentary to continue when AI is unavailable. | Fallback commentary is less dynamic. |
+| JWT authentication | Supports stateless authentication. | Requires secure token storage and expiration management. |
+| bcrypt | Stores password hashes instead of plaintext passwords. | Password hashing requires additional processing time. |
 
-| Next.js | Frontend and backend API routes in one project. | Application concerns share one codebase. |
+### Current Limitations
 
-| SQLite | Lightweight and simple database operations. | In-memory storage is not persistent across server restarts. |
+- The cricket match is simulated rather than connected to a real cricket data provider.
+- The application currently focuses on a demo match.
+- Polling is used instead of WebSockets or Server-Sent Events.
+- Player-level scorecards and advanced match statistics are not implemented.
+- AI-generated responses depend on an external API.
+- AI responses may fall back to predefined messages when the service is unavailable.
+- Database persistence depends on the configured SQLite storage and deployment environment.
 
-| better-sqlite3 | Simple synchronous database queries. | Synchronous operations can block the Node.js event loop. |
+### Future Improvements
 
-| Polling every 4 seconds | Simple way to refresh live match information. | Less efficient than WebSockets for real-time updates. |
+- Introduce a persistent production database such as PostgreSQL.
+- Use WebSockets for real-time score updates.
+- Add player profiles, batting scorecards, and bowling figures.
+- Add multiple matches and tournament support.
+- Improve authentication and authorization for protected routes.
+- Add automated tests and application monitoring.
+- Improve AI commentary with more detailed match context.
 
-| Groq API | AI-generated cricket commentary and answers. | Depends on network availability, API limits, and model availability. |
+---
 
-| Template fallback | Commentary continues when AI is unavailable. | Fallback commentary is less dynamic. |
+## 4. Design Summary
 
-| JWT authentication | Stateless authentication mechanism. | Requires secure token handling and expiration management. |
+Krikbuzz Live follows a layered application architecture.
 
-| bcrypt | Passwords are stored as hashes instead of plaintext. | Hashing adds processing overhead during authentication. |
+- **Presentation layer:** Next.js user interface.
+- **API layer:** Next.js route handlers.
+- **Business logic layer:** Match simulator and AI service adapter.
+- **Data layer:** SQLite database.
+- **External service layer:** Groq API.
 
+This separation keeps the application organized and makes individual components easier to maintain, test, and extend.
 
+---
 
-\### Current Limitations
+## 5. Security Considerations
 
-
-
-\- The match is simulated rather than connected to a real cricket data provider.
-
-\- The demo database uses in-memory SQLite and does not provide durable production storage.
-
-\- Polling is used instead of WebSockets or Server-Sent Events.
-
-\- Player-level scorecards and advanced match statistics are not implemented.
-
-\- AI responses depend on an external API.
-
-\- The demo match is initialized with seed data.
-
-
-
-\### Future Improvements
-
-
-
-\- Introduce persistent PostgreSQL or another production database.
-
-\- Use WebSockets for real-time score updates.
-
-\- Add player profiles, batting scorecards, and bowling figures.
-
-\- Add multiple matches and tournament support.
-
-\- Improve authentication and authorization for protected routes.
-
-\- Add automated tests and monitoring.
-
-
-
-\---
-
-
-
-\## 4. Design Summary
-
-
-
-Krikbuzz Live follows a simple layered architecture:
-
-
-
-\- \*\*Presentation layer:\*\* Next.js user interface.
-
-\- \*\*API layer:\*\* Next.js route handlers.
-
-\- \*\*Business logic layer:\*\* Match simulator and AI service adapter.
-
-\- \*\*Data layer:\*\* SQLite database.
-
-\- \*\*External service:\*\* Groq API.
-
-
-
-This separation makes the application easier to understand, test, and extend.
-
-
-
+- User passwords are hashed using bcrypt before storage.
+- Authentication uses JWT tokens.
+- AI API credentials are stored in environment variables.
+- API keys and secrets must not be committed to the public GitHub repository.
+- The `.env.local` file should remain excluded through `.gitignore`.
+- Production environment variables should be configured securely in Vercel.
